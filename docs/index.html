@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rider Ledger</title>
+<meta name="theme-color" content="#00a650">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rider Ledger">
+<style>
+  :root {
+    --bg: #f4f6f5; --card: #ffffff; --text: #17201b; --muted: #66736c; --line: #e3e8e5;
+    --brand: #00a650; --brand-soft: #e3f6eb;
+    --income: #00a650; --fuel: #e8762c; --food: #8a5cf6; --net: #1d6fe0; --danger: #d63a3a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1412; --card: #18201c; --text: #e9efeb; --muted: #94a39b; --line: #27302b;
+      --brand: #1fc46c; --brand-soft: #173326;
+      --income: #1fc46c; --fuel: #f2924f; --food: #a585ff; --net: #5b9cf5; --danger: #f06363;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  header { background: var(--brand); color: #fff; padding: calc(14px + env(safe-area-inset-top)) 16px 14px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 2px 0 0; font-size: 13px; opacity: .85; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .card h2 { margin: 0 0 12px; font-size: 16px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .datebar { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .datebar input { flex: 1; text-align: center; font-weight: 600; }
+  button.nav { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: 18px; cursor: pointer; }
+  input, select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; min-height: 44px; width: 100%; }
+  label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .type-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .type-pills button { padding: 10px 4px; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .type-pills button.on[data-t="income"] { border-color: var(--income); background: color-mix(in srgb, var(--income) 14%, transparent); }
+  .type-pills button.on[data-t="fuel"]   { border-color: var(--fuel);   background: color-mix(in srgb, var(--fuel) 14%, transparent); }
+  .type-pills button.on[data-t="food"]   { border-color: var(--food);   background: color-mix(in srgb, var(--food) 14%, transparent); }
+  .primary { width: 100%; margin-top: 12px; padding: 13px; border: 0; border-radius: 12px; background: var(--brand); color: #fff; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; }
+  .secondary { padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; cursor: pointer; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat { border-radius: 12px; padding: 12px; background: var(--bg); }
+  .stat .k { font-size: 12px; color: var(--muted); }
+  .stat .v { font-size: 20px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .stat.income .v { color: var(--income); } .stat.fuel .v { color: var(--fuel); }
+  .stat.food .v { color: var(--food); } .stat.net .v { color: var(--net); }
+  .stat.wide { grid-column: span 2; display: flex; justify-content: space-between; align-items: center; }
+  .neg { color: var(--danger) !important; }
+  ul.list { list-style: none; margin: 0; padding: 0; }
+  ul.list li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  ul.list li:last-child { border-bottom: 0; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .li-main { flex: 1; min-width: 0; }
+  .li-main .t { font-weight: 600; font-size: 14px; }
+  .li-main .n { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .amt { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .del { border: 0; background: none; color: var(--muted); font-size: 18px; padding: 6px; cursor: pointer; }
+  .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 12px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 4px; text-align: right; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  tr.click { cursor: pointer; }
+  .table-wrap { overflow-x: auto; }
+  .bars { display: flex; align-items: flex-end; gap: 2px; height: 90px; margin: 4px 0 6px; }
+  .bars div { flex: 1; background: var(--net); border-radius: 2px 2px 0 0; min-height: 1px; opacity: .85; }
+  .bars div.neg { background: var(--danger); }
+  .muted { color: var(--muted); font-size: 12px; }
+  nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+  nav.tabs button { flex: 1; padding: 10px 0 12px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+  nav.tabs button .ic { display: block; font-size: 20px; }
+  nav.tabs button.on { color: var(--brand); font-weight: 700; }
+  .view { display: none; } .view.on { display: block; }
+  .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; }
+  .toast.show { opacity: 1; }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛵 Rider Ledger</h1>
+  <p>Daily &amp; monthly income and expenses</p>
+</header>
+
+<main>
+  <!-- DAILY -->
+  <section class="view on" id="v-day">
+    <div class="datebar">
+      <button class="nav" id="prevDay" aria-label="Previous day">‹</button>
+      <input type="date" id="day">
+      <button class="nav" id="nextDay" aria-label="Next day">›</button>
+    </div>
+
+    <div class="card">
+      <h2>Add entry</h2>
+      <div class="type-pills" id="typePills">
+        <button data-t="income" class="on">💰 Income</button>
+        <button data-t="fuel">⛽ Fuel</button>
+        <button data-t="food">🍜 Food &amp; Drink</button>
+      </div>
+      <div class="grid2">
+        <div><label for="amount">Amount (<span class="cur"></span>)</label>
+          <input id="amount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
+        <div id="ordersWrap"><label for="orders">Orders (optional)</label>
+          <input id="orders" type="number" inputmode="numeric" min="0" placeholder="0"></div>
+      </div>
+      <div style="margin-top:10px"><label for="note">Note (optional)</label>
+        <input id="note" type="text" placeholder="e.g. Tips, Shell RON95, lunch"></div>
+      <button class="primary" id="addBtn">Add</button>
+    </div>
+
+    <div class="card">
+      <h2>Today's total</h2>
+      <div class="stats" id="dayStats"></div>
+    </div>
+
+    <div class="card">
+      <h2>Entries</h2>
+      <ul class="list" id="dayList"></ul>
+    </div>
+  </section>
+
+  <!-- MONTHLY -->
+  <section class="view" id="v-month">
+    <div class="datebar">
+      <button class="nav" id="prevMonth" aria-label="Previous month">‹</button>
+      <input type="month" id="month">
+      <button class="nav" id="nextMonth" aria-label="Next month">›</button>
+    </div>
+    <div class="card">
+      <h2>Monthly total</h2>
+      <div class="stats" id="monthStats"></div>
+    </div>
+    <div class="card">
+      <h2>Daily net profit</h2>
+      <div class="bars" id="bars"></div>
+      <div class="muted" id="barsCaption"></div>
+    </div>
+    <div class="card">
+      <h2>Day by day</h2>
+      <div class="table-wrap"><table id="monthTable"></table></div>
+      <p class="muted">Tap a day to open it.</p>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="view" id="v-settings">
+    <div class="card">
+      <h2>Currency</h2>
+      <input id="currency" type="text" maxlength="5">
+    </div>
+    <div class="card">
+      <h2>Backup</h2>
+      <p class="muted">Your data is saved only on this device. Export a backup regularly so you don't lose it if you clear your browser or change phones.</p>
+      <div class="btnrow">
+        <button class="secondary" id="exportJson">⬇ Backup (JSON)</button>
+        <button class="secondary" id="importBtn">⬆ Restore backup</button>
+        <button class="secondary" id="exportCsv">📄 Export CSV (Excel)</button>
+      </div>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+    </div>
+    <div class="card">
+      <h2>Install on your phone</h2>
+      <p class="muted"><b>Android (Chrome):</b> menu ⋮ → <i>Add to Home screen</i> / <i>Install app</i>.<br>
+      <b>iPhone (Safari):</b> Share ⬆ → <i>Add to Home Screen</i>.<br>
+      It then opens full-screen like a normal app and works offline.</p>
+      <button class="secondary" id="installBtn" hidden>📲 Install app</button>
+    </div>
+    <div class="card">
+      <h2>Danger zone</h2>
+      <button class="secondary" id="wipe" style="color:var(--danger)">Delete all data</button>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-v="v-day" class="on"><span class="ic">📅</span>Daily</button>
+  <button data-v="v-month"><span class="ic">📊</span>Monthly</button>
+  <button data-v="v-settings"><span class="ic">⚙️</span>Settings</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const KEY = 'riderLedger.v1';
+  const TYPES = {
+    income: { label: 'Income', icon: '💰', color: 'var(--income)' },
+    fuel:   { label: 'Fuel', icon: '⛽', color: 'var(--fuel)' },
+    food:   { label: 'Food & Drink', icon: '🍜', color: 'var(--food)' },
+  };
+  const $ = s => document.querySelector(s);
+
+  // ---------- storage ----------
+  let db = { currency: 'RM', entries: [] };
+  try { const raw = localStorage.getItem(KEY); if (raw) db = Object.assign(db, JSON.parse(raw)); } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('Could not save!'); } };
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  // ---------- helpers ----------
+  const pad = n => String(n).padStart(2, '0');
+  const isoDay = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const money = n => `${db.currency} ${(Math.round(n * 100) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); }
+
+  function totals(entries) {
+    const t = { income: 0, fuel: 0, food: 0, orders: 0 };
+    for (const e of entries) { t[e.type] += e.amount; if (e.orders) t.orders += e.orders; }
+    t.expense = t.fuel + t.food;
+    t.net = t.income - t.expense;
+    return t;
+  }
+
+  function statsHTML(t, extra = '') {
+    return `
+      <div class="stat income"><div class="k">💰 Income</div><div class="v">${money(t.income)}</div></div>
+      <div class="stat fuel"><div class="k">⛽ Fuel</div><div class="v">${money(t.fuel)}</div></div>
+      <div class="stat food"><div class="k">🍜 Food &amp; Drink</div><div class="v">${money(t.food)}</div></div>
+      <div class="stat"><div class="k">Total expenses</div><div class="v">${money(t.expense)}</div></div>
+      <div class="stat net wide"><div><div class="k">Net profit (take-home)</div>
+        <div class="v ${t.net < 0 ? 'neg' : ''}">${money(t.net)}</div></div>
+        <div style="text-align:right">${extra}</div></div>`;
+  }
+
+  // ---------- state ----------
+  let curType = 'income';
+  const dayInput = $('#day'), monthInput = $('#month');
+  dayInput.value = isoDay(new Date());
+  monthInput.value = dayInput.value.slice(0, 7);
+  document.querySelectorAll('.cur').forEach(el => el.textContent = db.currency);
+  $('#currency').value = db.currency;
+
+  // ---------- daily ----------
+  function renderDay() {
+    const day = dayInput.value;
+    const list = db.entries.filter(e => e.date === day).sort((a, b) => a.created - b.created);
+    const t = totals(list);
+    const extra = t.orders ? `<div class="k">Orders</div><div class="v" style="font-size:18px">${t.orders}</div>
+      <div class="k">${money(t.income / t.orders)}/order</div>` : '';
+    $('#dayStats').innerHTML = statsHTML(t, extra);
+    $('#dayList').innerHTML = list.length ? list.map(e => `
+      <li>
+        <span class="dot" style="background:${TYPES[e.type].color}"></span>
+        <div class="li-main"><div class="t">${TYPES[e.type].icon} ${TYPES[e.type].label}${e.orders ? ` · ${e.orders} orders` : ''}</div>
+          ${e.note ? `<div class="n">${escapeHTML(e.note)}</div>` : ''}</div>
+        <span class="amt" style="color:${TYPES[e.type].color}">${e.type === 'income' ? '+' : '−'}${money(e.amount)}</span>
+        <button class="del" data-id="${e.id}" aria-label="Delete">✕</button>
+      </li>`).join('') : '<li class="empty">No entries for this day yet.</li>';
+  }
+  const escapeHTML = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  $('#typePills').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    curType = b.dataset.t;
+    document.querySelectorAll('#typePills button').forEach(x => x.classList.toggle('on', x === b));
+    $('#ordersWrap').style.visibility = curType === 'income' ? 'visible' : 'hidden';
+    $('#amount').focus();
+  });
+
+  function addEntry() {
+    const amount = parseFloat($('#amount').value);
+    if (!(amount > 0)) { toast('Enter an amount'); $('#amount').focus(); return; }
+    const orders = curType === 'income' ? parseInt($('#orders').value, 10) || 0 : 0;
+    db.entries.push({ id: uid(), date: dayInput.value, type: curType, amount, orders, note: $('#note').value.trim(), created: Date.now() });
+    save();
+    $('#amount').value = ''; $('#orders').value = ''; $('#note').value = '';
+    toast(`${TYPES[curType].label} added`);
+    renderDay();
+  }
+  $('#addBtn').addEventListener('click', addEntry);
+  ['amount', 'orders', 'note'].forEach(id => $('#' + id).addEventListener('keydown', e => { if (e.key === 'Enter') addEntry(); }));
+
+  $('#dayList').addEventListener('click', e => {
+    const b = e.target.closest('.del'); if (!b) return;
+    if (!confirm('Delete this entry?')) return;
+    db.entries = db.entries.filter(x => x.id !== b.dataset.id); save(); renderDay();
+  });
+
+  const shiftDay = n => { const d = parseDay(dayInput.value); d.setDate(d.getDate() + n); dayInput.value = isoDay(d); renderDay(); };
+  $('#prevDay').onclick = () => shiftDay(-1);
+  $('#nextDay').onclick = () => shiftDay(1);
+  dayInput.addEventListener('change', () => { if (!dayInput.value) dayInput.value = isoDay(new Date()); renderDay(); });
+
+  // ---------- monthly ----------
+  function renderMonth() {
+    const m = monthInput.value;
+    const list = db.entries.filter(e => e.date.startsWith(m));
+    const t = totals(list);
+    const [y, mo] = m.split('-').map(Number);
+    const daysIn = new Date(y, mo, 0).getDate();
+    const byDay = [];
+    for (let d = 1; d <= daysIn; d++) {
+      const key = `${m}-${pad(d)}`;
+      const dl = list.filter(e => e.date === key);
+      byDay.push({ key, d, n: dl.length, ...totals(dl) });
+    }
+    const worked = byDay.filter(x => x.n > 0);
+    const extra = worked.length ? `<div class="k">Days worked</div><div class="v" style="font-size:18px">${worked.length}</div>
+      <div class="k">avg ${money(t.net / worked.length)}/day</div>` : '';
+    $('#monthStats').innerHTML = statsHTML(t, extra);
+
+    const max = Math.max(1, ...byDay.map(x => Math.abs(x.net)));
+    $('#bars').innerHTML = byDay.map(x => `<div class="${x.net < 0 ? 'neg' : ''}" title="${x.d}: ${money(x.net)}" style="height:${(Math.abs(x.net) / max) * 100}%"></div>`).join('');
+    const best = worked.slice().sort((a, b) => b.net - a.net)[0];
+    $('#barsCaption').textContent = best ? `Best day: ${best.d} ${new Date(y, mo - 1).toLocaleString(undefined, { month: 'short' })} — ${money(best.net)}` : 'No data this month yet.';
+
+    $('#monthTable').innerHTML = `<tr><th>Day</th><th>Income</th><th>Fuel</th><th>F&amp;B</th><th>Net</th></tr>` +
+      (worked.length ? worked.map(x => {
+        const wd = parseDay(x.key).toLocaleDateString(undefined, { weekday: 'short' });
+        return `<tr class="click" data-day="${x.key}"><td>${x.d} ${wd}</td><td>${x.income.toFixed(2)}</td><td>${x.fuel.toFixed(2)}</td><td>${x.food.toFixed(2)}</td><td class="${x.net < 0 ? 'neg' : ''}"><b>${x.net.toFixed(2)}</b></td></tr>`;
+      }).join('') + `<tr><td><b>Total</b></td><td><b>${t.income.toFixed(2)}</b></td><td><b>${t.fuel.toFixed(2)}</b></td><td><b>${t.food.toFixed(2)}</b></td><td class="${t.net < 0 ? 'neg' : ''}"><b>${t.net.toFixed(2)}</b></td></tr>`
+      : `<tr><td colspan="5" class="empty" style="text-align:center">No entries this month.</td></tr>`);
+  }
+  $('#monthTable').addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-day]'); if (!tr) return;
+    dayInput.value = tr.dataset.day; showView('v-day');
+  });
+  const shiftMonth = n => { const [y, m] = monthInput.value.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); monthInput.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; renderMonth(); };
+  $('#prevMonth').onclick = () => shiftMonth(-1);
+  $('#nextMonth').onclick = () => shiftMonth(1);
+  monthInput.addEventListener('change', () => { if (!monthInput.value) monthInput.value = isoDay(new Date()).slice(0, 7); renderMonth(); });
+
+  // ---------- tabs ----------
+  function showView(id) {
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
+    document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === id));
+    if (id === 'v-day') renderDay();
+    if (id === 'v-month') renderMonth();
+    window.scrollTo(0, 0);
+  }
+  document.querySelector('nav.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showView(b.dataset.v); });
+
+  // ---------- settings ----------
+  $('#currency').addEventListener('change', e => {
+    db.currency = e.target.value.trim() || 'RM'; save();
+    document.querySelectorAll('.cur').forEach(el => el.textContent = db.currency); toast('Currency saved');
+  });
+  function download(name, text, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  $('#exportJson').onclick = () => download(`rider-ledger-backup-${isoDay(new Date())}.json`, JSON.stringify(db, null, 2), 'application/json');
+  $('#exportCsv').onclick = () => {
+    const rows = [['Date', 'Type', 'Amount', 'Orders', 'Note']];
+    db.entries.slice().sort((a, b) => a.date.localeCompare(b.date) || a.created - b.created)
+      .forEach(e => rows.push([e.date, TYPES[e.type].label, e.amount.toFixed(2), e.orders || '', e.note || '']));
+    download(`rider-ledger-${isoDay(new Date())}.csv`, rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n'), 'text/csv');
+  };
+  $('#importBtn').onclick = () => $('#importFile').click();
+  $('#importFile').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!Array.isArray(data.entries)) throw new Error();
+      if (!confirm(`Restore ${data.entries.length} entries? This replaces the data on this device.`)) return;
+      db = { currency: data.currency || 'RM', entries: data.entries }; save();
+      $('#currency').value = db.currency; toast('Backup restored'); renderDay();
+    } catch { toast('Not a valid backup file'); }
+    e.target.value = '';
+  });
+  $('#wipe').onclick = () => {
+    if (!confirm('Delete ALL entries permanently? Export a backup first if unsure.')) return;
+    db.entries = []; save(); toast('All data deleted'); renderDay();
+  };
+
+  // ---------- PWA ----------
+  let deferred;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('#installBtn').hidden = false; });
+  $('#installBtn').onclick = async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $('#installBtn').hidden = true; };
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+  renderDay();
+})();
+</script>
+</body>
+</html>
