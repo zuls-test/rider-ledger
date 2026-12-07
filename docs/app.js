@@ -1,4 +1,6 @@
 (() => {
+  // Bump APP_VERSION (and VERSION in sw.js) every time you publish a change.
+  const APP_VERSION = { number: 3, date: '7 Dec 2026' };
   const KEY = 'riderLedger.v1';
   const TYPES = {
     income: { label: 'Income', icon: '💰', color: 'var(--income)' },
@@ -218,6 +220,8 @@
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('#installBtn').hidden = false; });
   $('#installBtn').onclick = async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $('#installBtn').hidden = true; };
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+  $('#appVersion').textContent = `Rider Ledger · Version ${APP_VERSION.number} · ${APP_VERSION.date}`;
 
   renderDay();
 })();

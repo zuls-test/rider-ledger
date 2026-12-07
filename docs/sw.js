@@ -1,5 +1,5 @@
-// Offline cache for Rider Ledger. Bump VERSION when you change files.
-const VERSION = 'rider-ledger-v2';
+// Offline cache for Rider Ledger. Bump VERSION (and APP_VERSION in app.js) when you change files.
+const VERSION = 'rider-ledger-v3';
 const FILES = ['./', './index.html', './app.js', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
