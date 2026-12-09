@@ -1,6 +1,23 @@
 (() => {
-  // Bump APP_VERSION (and VERSION in sw.js) every time you publish a change.
-  const APP_VERSION = { number: 3, date: '7 Dec 2026' };
+  // ---------- anti-clickjacking ----------
+  // If another website loads this app inside a frame, remove every control and only
+  // offer a link to open the app on its own, so nobody can trick you into clicking its buttons.
+  if (window.self !== window.top) {
+    document.body.replaceChildren();
+    const a = document.createElement('a');
+    a.href = window.location.href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.textContent = 'Open Rider Ledger';
+    a.style.cssText = 'display:block;margin:40px auto;text-align:center;font:600 16px system-ui;color:#00a650';
+    document.body.append(a);
+    document.getElementById('antiFrame').remove();
+    return;
+  }
+  document.getElementById('antiFrame').remove();
+
+  // Every time you publish a change, bump APP_VERSION here AND the same number in:
+  // index.html (app.js?v=N) and sw.js (VERSION and app.js?v=N). The tests check they match.
+  const APP_VERSION = { number: 4, date: '10 Dec 2026' };
+  const BACKUP_REMIND_DAYS = 7;
   const KEY = 'riderLedger.v1';
   const TYPES = {
     income: { label: 'Income', icon: '💰', color: 'var(--income)' },
@@ -34,9 +51,10 @@
   const cleanDB = d => ({
     currency: cleanCurrency(d && d.currency),
     entries: Array.isArray(d && d.entries) ? d.entries.map(cleanEntry).filter(Boolean) : [],
+    lastBackup: d && Number.isFinite(Number(d.lastBackup)) && Number(d.lastBackup) > 0 ? Number(d.lastBackup) : 0,
   });
 
-  let db = { currency: 'RM', entries: [] };
+  let db = { currency: 'RM', entries: [], lastBackup: 0 };
   try { const raw = localStorage.getItem(KEY); if (raw) db = cleanDB(JSON.parse(raw)); } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('Could not save!'); } };
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -92,6 +110,27 @@
         <span class="amt" style="color:${TYPES[e.type].color}">${e.type === 'income' ? '+' : '−'}${money(e.amount)}</span>
         <button class="del" data-id="${escapeHTML(e.id)}" aria-label="Delete">✕</button>
       </li>`).join('') : '<li class="empty">No entries for this day yet.</li>';
+    renderBackupStatus();
+  }
+
+  // ---------- backup reminder ----------
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  function renderBackupStatus() {
+    const days = db.lastBackup ? Math.floor((Date.now() - db.lastBackup) / DAY_MS) : null;
+    $('#backupStatus').textContent = days === null ? 'Last backup: never'
+      : `Last backup: ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}`;
+    // Remind when there is data and it has been a week since the last backup
+    // (or a week since the first entry, if there has never been a backup).
+    const firstEntry = db.entries.reduce((m, e) => Math.min(m, e.created), Infinity);
+    const since = db.lastBackup || firstEntry;
+    const due = db.entries.length > 0 && Number.isFinite(since) && Date.now() - since >= BACKUP_REMIND_DAYS * DAY_MS;
+    $('#backupNag').hidden = !due;
+    if (due) $('#backupNagText').textContent = days === null ? "You haven't backed up your records yet." : `Your last backup was ${days} days ago.`;
+  }
+  function backupNow() {
+    download(`rider-ledger-backup-${isoDay(new Date())}.json`, JSON.stringify(db, null, 2), 'application/json');
+    db.lastBackup = Date.now(); save(); renderBackupStatus();
+    toast('Backup saved to Downloads');
   }
   $('#typePills').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -188,7 +227,8 @@
     a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-  $('#exportJson').onclick = () => download(`rider-ledger-backup-${isoDay(new Date())}.json`, JSON.stringify(db, null, 2), 'application/json');
+  $('#exportJson').onclick = backupNow;
+  $('#backupNagBtn').onclick = backupNow;
   $('#exportCsv').onclick = () => {
     const rows = [['Date', 'Type', 'Amount', 'Orders', 'Note']];
     db.entries.slice().sort((a, b) => a.date.localeCompare(b.date) || a.created - b.created)
@@ -207,7 +247,7 @@
     const clean = cleanDB(data);
     const skipped = data.entries.length - clean.entries.length;
     if (!confirm(`Restore ${clean.entries.length} entries?${skipped ? ` (${skipped} invalid entries will be skipped.)` : ''} This replaces the data on this device.`)) return;
-    db = clean; save();
+    db = clean; db.lastBackup = Date.now(); save();
     $('#currency').value = db.currency; toast('Backup restored'); renderDay();
   });
   $('#wipe').onclick = () => {

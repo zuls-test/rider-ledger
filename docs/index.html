@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
+<!-- Anti-clickjacking: the page stays hidden until app.js confirms it is not inside another site's frame. -->
+<style id="antiFrame">html { display: none !important; }</style>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rider Ledger</title>
 <meta name="theme-color" content="#00a650">
@@ -85,6 +87,10 @@
   .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; }
   .toast.show { opacity: 1; }
   .btnrow { display: flex; flex-wrap: wrap; gap: 8px; }
+  .nag { display: flex; align-items: center; gap: 10px; border-color: var(--fuel); background: color-mix(in srgb, var(--fuel) 10%, var(--card)); }
+  .nag[hidden] { display: none; }
+  .nag p { margin: 0; flex: 1; font-size: 14px; }
+  .nag button { flex: none; padding: 10px 12px; border: 0; border-radius: 10px; background: var(--fuel); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -96,6 +102,10 @@
 <main>
   <!-- DAILY -->
   <section class="view on" id="v-day">
+    <div class="card nag" id="backupNag" hidden>
+      <p>💾 <b>Time to back up.</b> <span id="backupNagText"></span></p>
+      <button id="backupNagBtn">Back up now</button>
+    </div>
     <div class="datebar">
       <button class="nav" id="prevDay" aria-label="Previous day">‹</button>
       <input type="date" id="day">
@@ -168,6 +178,7 @@
         <button class="secondary" id="importBtn">⬆ Restore backup</button>
         <button class="secondary" id="exportCsv">📄 Export CSV (Excel)</button>
       </div>
+      <p class="muted" id="backupStatus" style="margin-bottom:0"></p>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </div>
     <div class="card">
@@ -192,6 +203,6 @@
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="app.js"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
